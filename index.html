@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Solo War 2D 😹</title>
+
+<style>
+* {
+    box-sizing: border-box;
+    user-select: none;
+}
+
+body {
+    margin: 0;
+    overflow: hidden;
+    background: #111;
+    font-family: Arial, sans-serif;
+    color: white;
+}
+
+canvas {
+    display: block;
+    background: #4d713d;
+}
+
+#ui {
+    position: fixed;
+    top: 10px;
+    left: 10px;
+    z-index: 5;
+    font-weight: bold;
+    text-shadow: 2px 2px #000;
+}
+
+#hpBar {
+    width: 180px;
+    height: 18px;
+    background: #333;
+    border: 2px solid white;
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+#hp {
+    height: 100%;
+    width: 100%;
+    background: #35d04f;
+}
+
+#controls {
+    position: fixed;
+    bottom: 20px;
+    left: 0;
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    padding: 0 25px;
+    z-index: 10;
+}
+
+#joystick {
+    width: 120px;
+    height: 120px;
+    background: #ffffff30;
+    border: 3px solid #ffffff70;
+    border-radius: 50%;
+    position: relative;
+}
+
+#stick {
+    width: 50px;
+    height: 50px;
+    background: #ffffff80;
+    border-radius: 50%;
+    position: absolute;
+    left: 32px;
+    top: 32px;
+}
+
+#shoot {
+    width: 90px;
+    height: 90px;
+    border-radius: 50%;
+    border: 3px solid white;
+    background: #d22;
+    color: white;
+    font-size: 18px;
+    font-weight: bold;
+}
+
+#startScreen {
+    position: fixed;
+    inset: 0;
+    background: #000b;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+}
+
+#startScreen h1 {
+    font-size: 38px;
+}
+
+button {
+    padding: 15px 30px;
+    border: none;
+    border-radius: 12px;
+    font-size: 20px;
+    font-weight: bold;
+}
+</style>
+</head>
+
+<body>
+
+<div id="startScreen">
+    <h1>👿 SOLO WAR</h1>
+    <p> Epep versi nokia 😹</p>
+    <button onclick="startGame()">MULAI</button>
+</div>
+
+<div id="ui">
+    ❤️ HP
+    <div id="hpBar">
+        <div id="hp"></div>
+    </div>
+    🎯 Kill: <span id="score">0</span>
+</div>
+
+<canvas id="game"></canvas>
+
+<div id="controls">
+    <div id="joystick">
+        <div id="stick"></div>
+    </div>
+
+    <button id="shoot">🔫<br>TEMBAK</button>
+</div>
+
+<script>
+
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+function resize() {
+    canvas.width = innerWidth;
+    canvas.height = innerHeight;
+}
+
+resize();
+window.addEventListener("resize", resize);
+
+let gameRunning = false;
+let score = 0;
+
+const player = {
+    x: 300,
+    y: 300,
+    r: 20,
+    speed: 4,
+    hp: 100,
+    angle: 0
+};
+
+let bullets = [];
+let enemies = [];
+let obstacles = [];
+
+let keys = {};
+
+document.addEventListener("keydown", e => {
+    keys[e.key.toLowerCase()] = true;
+});
+
+document.addEventListener("keyup", e => {
+    keys[e.key.toLowerCase()] = false;
+});
+
+function startGame() {
+
+    document.getElementById("startScreen").style.display = "none";
+
+    gameRunning = true;
+    score = 0;
+    player.hp = 100;
+
+    bullets = [];
+    enemies = [];
+    obstacles = [];
+
+    for (let i = 0; i < 7; i++) {
+        enemies.push({
+            x: Math.random() * canvas.width,
+            y: Math.random() * canvas.height,
+            r: 18,
+            speed: 1.2,
+            hp: 30
+        });
+    }
+
+    for (let i = 0; i < 12; i++) {
+        obstacles.push({
+            x: Math.random() * canvas.width,
+            y: Math.random() * canvas.height,
+            w: 60,
+            h: 60
+        });
+    }
+
+    gameLoop();
+}
+
+function shoot() {
+
+    if (!gameRunning) return;
+
+    let target = null;
+    let closest = Infinity;
+
+    for (const enemy of enemies) {
+
+        let dx = enemy.x - player.x;
+        let dy = enemy.y - player.y;
+        let dist = Math.hypot(dx, dy);
+
+        if (dist < closest) {
+            closest = dist;
+            target = enemy;
+        }
+    }
+
+    if (!target) return;
+
+    let angle = Math.atan2(
+        target.y - player.y,
+        target.x - player.x
+    );
+
+    bullets.push({
+        x: player.x,
+        y: player.y,
+        vx: Math.cos(angle) * 9,
+        vy: Math.sin(angle) * 9
+    });
+}
+
+document.getElementById("shoot")
+.addEventListener("touchstart", e => {
+    e.preventDefault();
+    shoot();
+});
+
+document.getElementById("shoot")
+.addEventListener("click", shoot);
+
+function updatePlayer() {
+
+    let dx = 0;
+    let dy = 0;
+
+    if (keys["w"] || keys["arrowup"]) dy--;
+    if (keys["s"] || keys["arrowdown"]) dy++;
+    if (keys["a"] || keys["arrowleft"]) dx--;
+    if (keys["d"] || keys["arrowright"]) dx++;
+
+    if (dx || dy) {
+
+        let len = Math.hypot(dx, dy);
+
+        player.x += dx / len * player.speed;
+        player.y += dy / len * player.speed;
+    }
+
+    player.x = Math.max(20, Math.min(canvas.width - 20, player.x));
+    player.y = Math.max(20, Math.min(canvas.height - 20, player.y));
+}
+
+function updateBullets() {
+
+    for (let i = bullets.length - 1; i >= 0; i--) {
+
+        let b = bullets[i];
+
+        b.x += b.vx;
+        b.y += b.vy;
+
+        if (
+            b.x < 0 ||
+            b.x > canvas.width ||
+            b.y < 0 ||
+            b.y > canvas.height
+        ) {
+            bullets.splice(i, 1);
+            continue;
+        }
+
+        for (let j = enemies.length - 1; j >= 0; j--) {
+
+            let e = enemies[j];
+
+            let dist = Math.hypot(
+                b.x - e.x,
+                b.y - e.y
+            );
+
+            if (dist < e.r + 5) {
+
+                e.hp -= 10;
+                bullets.splice(i, 1);
+
+                if (e.hp <= 0) {
+
+                    enemies.splice(j, 1);
+
+                    score++;
+
+                    spawnEnemy();
+                }
+
+                break;
+            }
+        }
+    }
+}
+
+function spawnEnemy() {
+
+    enemies.push({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        r: 18,
+        speed: 1 + Math.random(),
+        hp: 30
+    });
+}
+
+function updateEnemies() {
+
+    for (const e of enemies) {
+
+        let dx = player.x - e.x;
+        let dy = player.y - e.y;
+
+        let dist = Math.hypot(dx, dy);
+
+        if (dist > 30) {
+
+            e.x += dx / dist * e.speed;
+            e.y += dy / dist * e.speed;
+
+        } else {
+
+            player.hp -= 0.15;
+        }
+    }
+
+    if (player.hp <= 0) {
+
+        player.hp = 0;
+        gameRunning = false;
+
+        setTimeout(() => {
+
+            alert(
+                "YAHAHA BOT 😹\n" +
+                "Kill: " + score
+            );
+
+            location.reload();
+
+        }, 100);
+    }
+}
+
+function drawMap() {
+
+    ctx.fillStyle = "#527b3f";
+    ctx.fillRect(
+        0,
+        0,
+        canvas.width,
+        canvas.height
+    );
+
+    // pola tanah
+    ctx.fillStyle = "#496d39";
+
+    for (let x = 0; x < canvas.width; x += 80) {
+        for (let y = 0; y < canvas.height; y += 80) {
+            ctx.fillRect(x, y, 2, 2);
+        }
+    }
+
+    // obstacle
+    for (const o of obstacles) {
+
+        ctx.fillStyle = "#765333";
+
+        ctx.fillRect(
+            o.x,
+            o.y,
+            o.w,
+            o.h
+        );
+
+        ctx.fillStyle = "#8b633d";
+
+        ctx.fillRect(
+            o.x + 8,
+            o.y + 8,
+            o.w - 16,
+            o.h - 16
+        );
+    }
+}
+
+function drawPlayer() {
+
+    ctx.save();
+
+    ctx.translate(player.x, player.y);
+
+    ctx.fillStyle = "#3498db";
+
+    ctx.beginPath();
+    ctx.arc(0, 0, player.r, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#222";
+
+    ctx.fillRect(
+        5,
+        -5,
+        25,
+        10
+    );
+
+    ctx.restore();
+}
+
+function drawEnemies() {
+
+    for (const e of enemies) {
+
+        ctx.fillStyle = "#e74c3c";
+
+        ctx.beginPath();
+        ctx.arc(
+            e.x,
+            e.y,
+            e.r,
+            0,
+            Math.PI * 2
+        );
+
+        ctx.fill();
+
+        // HP musuh
+        ctx.fillStyle = "#222";
+
+        ctx.fillRect(
+            e.x - 20,
+            e.y - 30,
+            40,
+            5
+        );
+
+        ctx.fillStyle = "#2ecc71";
+
+        ctx.fillRect(
+            e.x - 20,
+            e.y - 30,
+            40 * (e.hp / 30),
+            5
+        );
+    }
+}
+
+function drawBullets() {
+
+    ctx.fillStyle = "#ffe600";
+
+    for (const b of bullets) {
+
+        ctx.beginPath();
+
+        ctx.arc(
+            b.x,
+            b.y,
+            5,
+            0,
+            Math.PI * 2
+        );
+
+        ctx.fill();
+    }
+}
+
+function draw() {
+
+    drawMap();
+    drawBullets();
+    drawEnemies();
+    drawPlayer();
+
+    document.getElementById("hp").style.width =
+        player.hp + "%";
+
+    document.getElementById("score").textContent =
+        score;
+}
+
+function gameLoop() {
+
+    if (!gameRunning) return;
+
+    updatePlayer();
+    updateBullets();
+    updateEnemies();
+
+    draw();
+
+    requestAnimationFrame(gameLoop);
+}
+
+/* JOYSTICK */
+
+const joystick =
+    document.getElementById("joystick");
+
+const stick =
+    document.getElementById("stick");
+
+let joyX = 0;
+let joyY = 0;
+
+function joystickMove(e) {
+
+    const rect =
+        joystick.getBoundingClientRect();
+
+    let x =
+        e.touches[0].clientX -
+        rect.left -
+        rect.width / 2;
+
+    let y =
+        e.touches[0].clientY -
+        rect.top -
+        rect.height / 2;
+
+    let dist = Math.hypot(x, y);
+
+    let max = 35;
+
+    if (dist > max) {
+
+        x = x / dist * max;
+        y = y / dist * max;
+    }
+
+    stick.style.left =
+        (32 + x) + "px";
+
+    stick.style.top =
+        (32 + y) + "px";
+
+    joyX = x / max;
+    joyY = y / max;
+
+    keys["w"] = joyY < -0.2;
+    keys["s"] = joyY > 0.2;
+    keys["a"] = joyX < -0.2;
+    keys["d"] = joyX > 0.2;
+}
+
+joystick.addEventListener(
+    "touchmove",
+    e => {
+        e.preventDefault();
+        joystickMove(e);
+    }
+);
+
+joystick.addEventListener(
+    "touchend",
+    () => {
+
+        stick.style.left = "32px";
+        stick.style.top = "32px";
+
+        keys["w"] = false;
+        keys["s"] = false;
+        keys["a"] = false;
+        keys["d"] = false;
+    }
+);
+
+</script>
+
+</body>
+</html>
